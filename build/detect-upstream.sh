@@ -12,8 +12,11 @@
 # releases.
 #
 # Fallback: probe channels.nixos.org for the next YY.05 / YY.11 channels
-# after the version pinned in VERSION. Note that a channel may already
-# exist during beta; the fallback is only used if the GitHub API fails.
+# after the version pinned in VERSION. A channel already exists during
+# beta, so a candidate only counts once the channel redirects to a
+# released build (nixos-26.05.15358.<rev>), not a beta one
+# (nixos-26.11beta392.<rev>). The fallback is only used if the GitHub
+# API fails.
 #
 # Runs in the upstream-watch reusable workflow (no KVM needed): keep
 # it portable bash + curl + grep + sort only.
@@ -43,8 +46,8 @@ if [[ -z "$latest" ]]; then
   while :; do
     if [[ $mm == 05 ]]; then mm=11; else mm=05; yy=$((yy + 1)); fi
     candidate=$(printf '%02d.%s' "$yy" "$mm")
-    code=$(curl -s -o /dev/null -w '%{http_code}' -I "https://channels.nixos.org/nixos-$candidate" || true)
-    [[ $code == 200 || $code == 301 || $code == 302 ]] || break
+    location=$(curl -s -o /dev/null -w '%{redirect_url}' -I "https://channels.nixos.org/nixos-$candidate" || true)
+    [[ $location =~ /nixos-${candidate}\.[0-9]+\.[0-9a-f]+$ ]] || break
     latest=$candidate
   done
 fi

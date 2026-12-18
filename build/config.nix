@@ -16,6 +16,30 @@
     "${toString modulesPath}/profiles/headless.nix"
   ];
 
+  # Workaround for nixpkgs 26.11 aggregateModules (kmod/aggregator.nix):
+  # with a single module tree, buildEnv makes $out/lib/modules/<ver> a
+  # symlink into the kernel's store path. Our CI builds as root with
+  # `sandbox = false` (nix-build.sh), so `test -w` passes on that store
+  # path and the new `cp ... modules.cer modules.cer` fails with
+  # "are the same file" (and the `rm -f` before it touches the kernel's
+  # own output). In a sandboxed build the directory is read-only and the
+  # block is skipped: we restore that behaviour by also skipping it when
+  # the directory is a symlink. If upstream rewrites the line, the
+  # replace is a no-op.
+  nixpkgs.overlays = [
+    (final: prev: {
+      aggregateModules = modules:
+        let
+          src = builtins.readFile (prev.path + "/pkgs/os-specific/linux/kmod/aggregator.nix");
+          patched = builtins.replaceStrings
+            [ "if test -w $out/lib/modules/$kernelVersion; then" ]
+            [ "if test -w $out/lib/modules/$kernelVersion && ! test -L $out/lib/modules/$kernelVersion; then" ]
+            src;
+        in
+        final.callPackage (builtins.toFile "aggregator.nix" patched) { inherit modules; };
+    })
+  ];
+
   fileSystems."/" = {
     device = "/dev/disk/by-label/nixos";
     fsType = "ext4";

@@ -29,11 +29,11 @@ boot-tested on a real OpenStack before it is published.
 
 | | |
 |---|---|
-| **Upstream** | [NixOS](https://nixos.org/), the `nixos-<version>` branch of [nixpkgs](https://github.com/NixOS/nixpkgs) |
+| **Upstream** | [NixOS](https://nixos.org/), the current stable [channel](https://channels.nixos.org/) |
 | **Default user** | `nixos`, SSH key only, passwordless `sudo` (group `wheel`) |
 | **Firmware** | BIOS |
 | **Format** | qcow2, x86_64, root filesystem grown to the disk at first boot |
-| **Version** | the NixOS release, `YY.MM`, e.g. `26.05` ([all versions](https://images.openimages.cloud/nixos/versions.json)) |
+| **Version** | the NixOS channel build: release, commit count and nixpkgs revision, e.g. `26.11.3810.c0e0185d28c3` ([all versions](https://images.openimages.cloud/nixos/versions.json)) |
 | **Support** | Follows the NixOS release cycle (two releases a year, `YY.05` and `YY.11`) |
 
 ## Quick start
@@ -50,7 +50,7 @@ curl -fLO https://images.openimages.cloud/nixos/$V/$F
 
 ```sh
 openstack image create --disk-format qcow2 --container-format bare \
-  --property os_distro=nixos --property os_version=$V \
+  --property os_distro=nixos --property os_version=${V:0:5} \
   --property hw_qemu_guest_agent=yes --property os_admin_user=nixos \
   --file "$F" "NixOS $V"
 ```
@@ -86,8 +86,8 @@ cosign verify-blob "$F" --bundle "$F.bundle" \
 
 The whole image is declared in [`build/config.nix`](build/config.nix) and
 [`build/openstack-slim.nix`](build/openstack-slim.nix), built by `nix build .#openstack` from
-[`build/flake.nix.template`](build/flake.nix.template), whose `nixpkgs` input and
-`system.stateVersion` are set to the release in [`VERSION`](VERSION):
+[`build/flake.nix.template`](build/flake.nix.template), whose `nixpkgs` input is set to the
+revision named in [`VERSION`](VERSION) and `system.stateVersion` to its release:
 
 - the `qemu-guest` and `headless` profiles, GRUB with the console on `tty1` and `ttyS0`;
 - cloud-init with the openimages.cloud policy: config drive read first, then the metadata
@@ -104,13 +104,15 @@ passwordless `sudo`, IPv6 address and egress.
 
 ### Note
 
-The flake follows the `nixos-<version>` branch; the repository has no `flake.lock`, so each
-build takes the head of that branch at build time.
+The repository has no `flake.lock`: the full nixpkgs revision comes from the channel build named
+in [`VERSION`](VERSION), so building a version again takes the same packages. Versions up to
+`26.11` were named after the release only and took the head of its branch at build time.
 
 ## How releases happen
 
-1. Every day at 06:59 UTC a watcher looks for a new NixOS release tag in nixpkgs and opens a
-   pull request that bumps [`VERSION`](VERSION).
+1. Every day at 06:59 UTC a watcher looks at the NixOS stable channels and opens a pull request
+   that bumps [`VERSION`](VERSION): at once for a new release, and within a release when the
+   channel is at least 14 days ahead of the published image, to bring in the security fixes.
 2. Merging it is all it takes: the release is tagged, built, signed, boot-tested and
    published, then `latest/` and the [catalog](https://openimages.cloud/images/) move to it.
 

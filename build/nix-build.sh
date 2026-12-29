@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Nix flake build hook called by the build-nix-flake-image reusable workflow.
-# Receives: $1 = output dir, $2 = version (e.g. "25.11").
+# Receives: $1 = output dir, $2 = version, the name of a NixOS channel build
+# (e.g. "26.11.3810.c0e0185d28c3": release, commit count, nixpkgs revision).
 # Must produce: $1/nixos-${version}-x86_64.qcow2
 #
 # Container expected: ubuntu:24.04 (glibc, so GHA Node24 binaries
@@ -12,7 +13,8 @@
 # Build pipeline:
 #   0. Install Nix via curl|sh (single-user mode, no daemon)
 #   1. Enable flakes + kvm features in /etc/nix/nix.conf
-#   2. Render flake.nix from flake.nix.template (substitute VERSION)
+#   2. Resolve the full nixpkgs revision of the channel build and render
+#      flake.nix from flake.nix.template
 #   3. nix build .#openstack       (system.build.images.openstack-slim, native image framework)
 #   4. Copy result/nixos.qcow2 into the workflow's output dir, renamed.
 
@@ -22,6 +24,13 @@ OUT_DIR="${1:?usage: nix-build.sh <output-dir> <version>}"
 VERSION="${2:?usage: nix-build.sh <output-dir> <version>}"
 
 CONFIG_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ ! "$VERSION" =~ ^([0-9]{2}\.(05|11))\.[0-9]+\.([0-9a-f]{12})$ ]]; then
+  echo "::error::version '$VERSION' is not a NixOS channel build (e.g. 26.11.3810.c0e0185d28c3)"
+  exit 1
+fi
+RELEASE=${BASH_REMATCH[1]}
+SHORT_REV=${BASH_REMATCH[3]}
 
 echo "[nix-build] out_dir=$OUT_DIR version=$VERSION"
 echo "[nix-build] config_dir=$CONFIG_DIR"
@@ -67,7 +76,16 @@ cp "$CONFIG_DIR/config.nix" \
    "$CONFIG_DIR/openstack-slim.nix" \
    "$work/"
 
-sed "s/VERSION/${VERSION}/g" "$CONFIG_DIR/flake.nix.template" > "$work/flake.nix"
+rev=$(curl -fsSL --retry 3 \
+  "https://releases.nixos.org/nixos/${RELEASE}/nixos-${VERSION}/git-revision" | tr -d '[:space:]')
+if [[ ! "$rev" =~ ^[0-9a-f]{40}$ || "${rev:0:12}" != "$SHORT_REV" ]]; then
+  echo "::error::revision '$rev' published for nixos-${VERSION} does not match $SHORT_REV"
+  exit 1
+fi
+echo "[nix-build] nixpkgs revision: $rev"
+
+sed -e "s/@NIXPKGS_REV@/${rev}/" -e "s/@RELEASE@/${RELEASE}/" \
+  "$CONFIG_DIR/flake.nix.template" > "$work/flake.nix"
 echo "[nix-build] rendered flake.nix:"
 sed -n '1,30p' "$work/flake.nix"
 

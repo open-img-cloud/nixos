@@ -1,9 +1,10 @@
 {
   description = "NixOS OpenStack image build configuration";
 
-  # Pinned at build time by nix-build.sh: `nixos-VERSION` is replaced
-  # with the concrete release branch (e.g. `nixos-26.05`).
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-VERSION";
+  # Set at build time by nix-build.sh: the full nixpkgs revision of the
+  # channel build named in VERSION, so a version always builds the same
+  # packages.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/@NIXPKGS_REV@";
 
   outputs = { self, nixpkgs, ... }:
     let
@@ -17,7 +18,7 @@
           # `system.stateVersion` controls stateful-data defaults
           # (file paths, DB on-disk formats). Pinned to the release we
           # track; keep it unless the README explicitly says otherwise.
-          ({ ... }: { system.stateVersion = "VERSION"; })
+          ({ ... }: { system.stateVersion = "@RELEASE@"; })
 
           ./config.nix
 

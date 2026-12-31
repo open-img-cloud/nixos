@@ -20,10 +20,10 @@
   <a href="https://github.com/open-img-cloud/nixos/issues">Report an issue</a>
 </p>
 
-NixOS cloud image (qcow2) for **OpenStack** and **Proxmox**: built declaratively from a Nix
-flake with the native NixOS image framework, made ready for both clouds with the same rules as
-every [openimages.cloud](https://openimages.cloud) image, signed with Sigstore cosign and
-boot-tested on a real OpenStack before it is published.
+NixOS cloud image (qcow2) for **OpenStack** and **Proxmox**: built declaratively from a Nix flake
+with the native NixOS image framework, made ready for both clouds with the same rules as every
+[openimages.cloud](https://openimages.cloud) image, signed with Sigstore cosign and boot-tested on a
+real OpenStack before it becomes the `latest/` version.
 
 ## At a glance
 
